@@ -1,0 +1,29 @@
+name: Tag ruleset probe
+
+# Temporary: checks whether GITHUB_TOKEN can create a tag under the
+# protect-tags ruleset, the way semantic-release does. Do not merge.
+
+on:
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Push a probe tag with GITHUB_TOKEN
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          tag="ruleset-probe-${RUN_ID}"
+          git tag "$tag"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "refs/tags/${tag}"

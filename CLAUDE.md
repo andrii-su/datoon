@@ -180,5 +180,6 @@ Checked with Plumber (`plumber analyze`, getplumber.io; CI/CD config only, not c
 - Third-party actions (non-`actions/*`) are pinned to a commit SHA with a version comment; Dependabot bumps them.
 - Every `actions/checkout` sets `persist-credentials: false`. Workflows need no git push via persisted token (semantic-release uses `GITHUB_TOKEN` env).
 - Every workflow declares `permissions:` (default `contents: read`).
-- Tag protection (ISSUE-510) is a repo setting, not a file: protect tag pattern `*` in GitHub Settings -> Rules.
+- Tag ruleset `protect-tags` (repo setting, all tags) restricts only deletion and non-fast-forward. Plumber ISSUE-510 stays open (score 90/100) by owner decision, 2026-12-17: it also wants Restrict creations/updates, but those block semantic-release, which pushes tags with `GITHUB_TOKEN`. Verified with a probe PR (#91): `GH013 ... Cannot create ref due to creations being restricted.` Personal repos cannot add GitHub Actions to the bypass list; the alternative (deploy key or GitHub App in bypass) was rejected as a long-lived write secret. Do not enable those two rules without changing how `release.yml` pushes tags.
+- CodeQL default setup (python, actions) is enabled.
 - Dependabot alerts, security updates, secret scanning and push protection are enabled (owner, 2026-12-17). Alerts are on transitive deps in `uv.lock`; fix with `uv lock --upgrade-package <name>` and confirm with `uv export --all-extras --no-hashes --no-emit-project > req.txt && uvx pip-audit -r req.txt --no-deps --disable-pip`.

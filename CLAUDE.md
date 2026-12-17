@@ -151,6 +151,8 @@ Artifact validation runs as a separate required CI check before merge. The relea
 
 Use Conventional Commits so semantic-release can classify changes correctly.
 
+semantic-release must not commit to `main`: the `protect-main` ruleset requires PRs and signed commits, and its only bypass is the admin role, which `GITHUB_TOKEN` lacks. So `.releaserc.yaml` has no `@semantic-release/git` or `@semantic-release/changelog`; the release job only pushes the `vX.Y.Z` tag and creates the GitHub Release. Releases from 2026-12-16 to 2026-12-17 failed with `GH013 ... refs/heads/main` for this reason. `CHANGELOG.md` is frozen at 3.1.0; release notes live in GitHub Releases. The package version comes from the tag (`dynamic = ["version"]`), so no version-bump commit is needed.
+
 ## Installer
 
 `install.sh` wraps `scripts/install.py` and supports `--dry-run`, `--install`, and `--uninstall` for the `claude` and `codex` targets. Keep installer behavior testable in Python helpers; the shell script should stay a thin wrapper.

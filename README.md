@@ -443,7 +443,7 @@ ______________________________________________________________________
 - [INSTALL.md](./INSTALL.md) — full install matrix, all targets, per-agent detail
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — contributor workflow
 - [CLAUDE.md](./CLAUDE.md) — maintainer guide for agents
-- [CHANGELOG.md](./CHANGELOG.md) — release history
+- [Releases](https://github.com/andrii-su/datoon/releases) — release history ([CHANGELOG.md](./CHANGELOG.md) covers up to 3.1.0)
 - [SECURITY.md](./SECURITY.md) — vulnerability reporting
 - [Live docs](https://andrii-su.github.io/datoon/) — `docs/`
 - [Issues](https://github.com/andrii-su/datoon/issues) — bugs, features, questions

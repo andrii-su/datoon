@@ -1,19 +1,13 @@
 branches:
   - main
 tagFormat: v${version}
+# No @semantic-release/git or /changelog: protect-main requires PRs and signed
+# commits, so the release job must not commit to main. It only pushes the tag
+# and creates the GitHub Release (release notes live there).
 plugins:
   - "@semantic-release/commit-analyzer"
   - "@semantic-release/release-notes-generator"
-  - - "@semantic-release/changelog"
-    - changelogFile: CHANGELOG.md
   - - "@semantic-release/github"
     - assets:
         - path: datoon.skill
           label: datoon.skill
-  - - "@semantic-release/git"
-    - assets:
-        - CHANGELOG.md
-      message: |-
-        chore(release): ${nextRelease.version} [skip ci]
-
-        ${nextRelease.notes}

@@ -89,7 +89,7 @@ Do not hand-edit mirrors unless the task is specifically to repair sync. Prefer 
 Validate sync:
 
 ```bash
-python scripts/validate_skill_sync.py
+uv run python scripts/validate_skill_sync.py
 ```
 
 CI workflow:
@@ -117,8 +117,8 @@ It runs on pull requests and pushes to `main`. The old auto-sync-on-main flow wa
 
 ```bash
 uv run pytest
-python scripts/validate_skill_sync.py
-python scripts/validate_plugin_metadata.py
+uv run python scripts/validate_skill_sync.py
+uv run python scripts/validate_plugin_metadata.py
 uvx pre-commit run --all-files
 ```
 
@@ -181,3 +181,4 @@ Checked with Plumber (`plumber analyze`, getplumber.io; CI/CD config only, not c
 - Every `actions/checkout` sets `persist-credentials: false`. Workflows need no git push via persisted token (semantic-release uses `GITHUB_TOKEN` env).
 - Every workflow declares `permissions:` (default `contents: read`).
 - Tag protection (ISSUE-510) is a repo setting, not a file: protect tag pattern `*` in GitHub Settings -> Rules.
+- Dependabot alerts, security updates, secret scanning and push protection are enabled (owner, 2026-12-17). Alerts are on transitive deps in `uv.lock`; fix with `uv lock --upgrade-package <name>` and confirm with `uv export --all-extras --no-hashes --no-emit-project > req.txt && uvx pip-audit -r req.txt --no-deps --disable-pip`.

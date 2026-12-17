@@ -1,3 +1,5 @@
+> After 3.1.0, release notes are published only in [GitHub Releases](https://github.com/andrii-su/datoon/releases). This file is no longer updated.
+
 # [3.1.0](https://github.com/andrii-su/datoon/compare/v3.0.0...v3.1.0) (2026-11-12)
 
 

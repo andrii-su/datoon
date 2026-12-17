@@ -172,3 +172,12 @@ Security and privacy docs should state that the installer does not read or uploa
 ## Known Gaps
 
 - The saved subagent eval reports payload-token savings, not full end-to-end model token savings.
+
+## CI Hardening
+
+Checked with Plumber (`plumber analyze`, getplumber.io; CI/CD config only, not code or dependency scanning):
+
+- Third-party actions (non-`actions/*`) are pinned to a commit SHA with a version comment; Dependabot bumps them.
+- Every `actions/checkout` sets `persist-credentials: false`. Workflows need no git push via persisted token (semantic-release uses `GITHUB_TOKEN` env).
+- Every workflow declares `permissions:` (default `contents: read`).
+- Tag protection (ISSUE-510) is a repo setting, not a file: protect tag pattern `*` in GitHub Settings -> Rules.

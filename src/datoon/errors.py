@@ -18,3 +18,11 @@ from __future__ import annotations
 
 class DatoonError(RuntimeError):
     """Raised when datoon cannot process the payload safely."""
+
+
+class _NestingTooDeepError(DatoonError, RecursionError):
+    """Input nested deeper than the parser can follow.
+
+    A ``DatoonError`` like every other malformed payload, and still the
+    ``RecursionError`` that readers raised for such input before.
+    """

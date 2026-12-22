@@ -412,11 +412,13 @@ def test_read_csv_field_over_the_limit_is_a_datoon_error() -> None:
 
 def test_read_xml_too_deep_is_a_datoon_error() -> None:
     text = "<r><i>" + "<a>" * 3000 + "x" + "</a>" * 3000 + "</i></r>"
-    with pytest.raises(DatoonError, match="nested too deeply"):
+    with pytest.raises(DatoonError, match="nested too deeply") as info:
         read_xml(text)
+    assert isinstance(info.value, RecursionError)  # what callers saw before
 
 
 def test_read_jsonl_too_deep_is_a_datoon_error() -> None:
     text = '{"a":' + "[" * 100_000 + "]" * 100_000 + "}\n"
-    with pytest.raises(DatoonError, match="line 1 is nested too deeply"):
+    with pytest.raises(DatoonError, match="line 1 is nested too deeply") as info:
         read_jsonl(text)
+    assert isinstance(info.value, RecursionError)  # what callers saw before

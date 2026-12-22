@@ -174,13 +174,15 @@
                 </div>
                 <div class="section-body">
                     <div class="code">
-                        <pre>uv sync
+                        <pre>pip install datoon
 
 # stdin usage
 echo '{"users":[{"id":1,"name":"Ada"}]}' | datoon --report-stdout
 
 # file usage
-datoon ./input.json -o ./output.toon --report ./report.json</pre>
+datoon ./input.json -o ./output.toon --report ./report.json
+
+# from a clone instead: uv sync, then prefix commands with "uv run"</pre>
                     </div>
                     <p class="note">
                         Requires Python 3.12+. TOON conversion is pure Python;

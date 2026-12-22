@@ -17,7 +17,8 @@ The setup script:
 - checks for Python 3.12+;
 - installs `uv` if it is missing;
 - runs `uv sync --extra dev`;
-- installs the editable `datoon` CLI globally through `uv tool install`.
+- installs the editable `datoon` CLI globally through `uv tool install`;
+- if `datoon` is then not on `PATH`, appends `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc` (only when that file exists and does not mention `.local/bin` yet).
 
 Verify:
 
@@ -48,7 +49,7 @@ pip install "datoon[hf]"      # Hugging Face tokenizers
 
 ### Choosing a tokenizer
 
-Select the token counter with `--tokenizer <spec>` (CLI), `ConversionConfig(tokenizer=...)` (Python), or `DATOON_TOKENIZER`; the default is `auto`. `claude:` and `hf:` reach the network; `auto`, `chars` and `tiktoken` count locally.
+Select the token counter with `--tokenizer <spec>` or `DATOON_TOKENIZER` (CLI), or `ConversionConfig(tokenizer=...)` (Python; the Python API does not read `DATOON_TOKENIZER`). The default is `auto`. `chars` never uses the network. `tiktoken` (and `auto` when tiktoken is installed) downloads its encoding file on first use, then counts locally. `hf:` downloads the tokenizer from the Hugging Face Hub. `claude:` sends the payload text to Anthropic's token counting API on every uncached count.
 
 | Spec | Counts with | Needs |
 |---|---|---|
@@ -137,7 +138,7 @@ For local Codex development, install or load the plugin through your Codex app/p
 
 `install.sh` is a product installer wrapper for the Claude Code and Codex targets. It is separate from `setup.sh`, which remains a developer bootstrap script.
 
-Preview every action without writing files or running install commands:
+Preview the install actions without writing files or running install commands (there is no dry run for `--uninstall`; `--list` shows each target's detection status):
 
 ```bash
 ./install.sh --dry-run
@@ -217,7 +218,8 @@ Options:
 
 | Flag | Description |
 |---|---|
-| `--dry-run` | Print planned actions only. Writes nothing and runs no install commands. |
+| `--list` | Print each target's detection status (for example whether the `claude` CLI is found, or whether the Codex marketplace file exists) and exit. |
+| `--dry-run` | Print the planned install actions only. Writes nothing and runs no install commands. |
 | `--install` | Install selected targets. |
 | `--uninstall` | Uninstall selected targets. |
 | `--target <name>` | Select `claude` or `codex`. Repeatable. Defaults to all targets. |

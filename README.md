@@ -174,7 +174,7 @@ For the Claude Code plugin and Codex → [**INSTALL.md**](./INSTALL.md).
 | CSV | `.csv` | — |
 | XML | `.xml` | — |
 | YAML | `.yaml`, `.yml` | `datoon[yaml]` |
-| Excel | `.xlsx`, `.xls` | `datoon[excel]` |
+| Excel | `.xlsx` (not the older `.xls`; save it as `.xlsx` first) | `datoon[excel]` |
 | Parquet | `.parquet` | `datoon[columnar]` |
 | Avro | `.avro` | `datoon[columnar]` |
 | ORC | `.orc` | `datoon[columnar]` |
@@ -193,7 +193,7 @@ Every path returns a `ConversionReport` with `decision`, `reason`, token estimat
 
 ## Choosing a tokenizer
 
-Token estimates drive the savings gate, so pick the counter that fits the job. Pass one spec with `--tokenizer`, `ConversionConfig(tokenizer=...)`, or the `DATOON_TOKENIZER` environment variable; in Python any callable `str -> int` works too.
+Token estimates drive the savings gate, so pick the counter that fits the job. On the command line, pass a spec with `--tokenizer` or set the `DATOON_TOKENIZER` environment variable. In Python, pass a spec or any callable `str -> int` as `ConversionConfig(tokenizer=...)`; the Python API does not read `DATOON_TOKENIZER`, so `ConversionConfig()` always starts from `auto`.
 
 | Spec | Counts with | Needs |
 |---|---|---|
@@ -204,7 +204,7 @@ Token estimates drive the savings gate, so pick the counter that fits the job. P
 | `hf:<repo-id>` | Hugging Face `tokenizers` tokenizer from the Hub | `datoon[hf]` |
 | a callable (Python) | your own function, reported as `custom` | — |
 
-Use the local counters (`auto`, `chars`, `tiktoken`) to gate payloads at runtime: they are fast and run locally (tiktoken fetches its encoding file once on first use). Use `claude:` or `hf:` in benchmarks and evals where counts for the target model matter. `claude:` makes network calls, and Anthropic documents its counts as estimates. Only `auto` falls back silently: an explicit spec with a missing package fails with an error that names the extra to install, and `claude:` without Anthropic credentials fails too. Every report records the resolved name in `tokenizer`.
+Use the local counters (`auto`, `chars`, `tiktoken`) to gate payloads at runtime: they are fast and run locally (tiktoken fetches its encoding file once on first use). Use `claude:` or `hf:` in benchmarks and evals where counts for the target model matter. `claude:` sends the full payload text, and the converted TOON text, to Anthropic's token counting API, so use it only for data you may send to Anthropic; Anthropic documents its counts as estimates. Only `auto` falls back silently: an explicit spec with a missing package fails with an error that names the extra to install, and `claude:` without Anthropic credentials fails too. Every report records the resolved name in `tokenizer`.
 
 ______________________________________________________________________
 

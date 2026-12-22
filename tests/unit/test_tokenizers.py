@@ -261,6 +261,42 @@ def test_claude_caches_counts_per_text(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(payload_calls) == 1
 
 
+def test_claude_cache_holds_no_copy_of_the_payload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cache keys on a digest, so a counted payload is not kept alive."""
+    client = _FakeAnthropicClient()
+    _install_fake_client(monkeypatch, client)
+    counter, _ = resolve_tokenizer("claude:test-model")
+    payload = "".join(["sensitive ", "payload"])  # a fresh, unshared string
+
+    before = sys.getrefcount(payload)
+    counter(payload)
+    client.messages.calls.clear()  # the fake's own call log holds the text
+
+    assert sys.getrefcount(payload) == before
+
+
+def test_claude_cache_evicts_least_recently_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _FakeAnthropicClient()
+    _install_fake_client(monkeypatch, client)
+    monkeypatch.setattr(tokenizers, "_CLAUDE_COUNT_CACHE_SIZE", 2)
+    counter, _ = resolve_tokenizer("claude:test-model")
+
+    for text in ["a", "b", "a", "c", "a", "b"]:
+        counter(text)
+
+    sent = [
+        call["messages"][0]["content"]
+        for call in client.messages.calls
+        if call["messages"][0]["content"] != "x"
+    ]
+    # "a" stays cached because it was used again; "b" was evicted by "c".
+    assert sent == ["a", "b", "c", "b"]
+
+
 def test_claude_count_never_below_one(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _FakeAnthropicClient()
     client.messages.count_tokens = (  # type: ignore[method-assign]

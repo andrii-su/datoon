@@ -395,3 +395,85 @@ def test_format_sets_disjoint() -> None:
 
 def test_all_formats_is_union() -> None:
     assert ALL_FORMATS == BINARY_FORMATS | TEXT_FORMATS
+
+
+# --- YAML aliases -----------------------------------------------------------
+
+
+def _alias_bomb(levels: int) -> str:
+    """YAML whose aliases expand to 10**levels strings: a few hundred bytes."""
+    lines = ['- {k0: &a0 ["x","x","x","x","x","x","x","x","x","x"]}']
+    for i in range(1, levels):
+        aliases = ",".join([f"*a{i - 1}"] * 10)
+        lines.append(f"- {{k{i}: &a{i} [{aliases}]}}")
+    return "\n".join(lines) + "\n"
+
+
+def test_read_yaml_refuses_an_alias_bomb() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    text = _alias_bomb(9)  # 10**9 values if expanded; must fail fast
+    assert len(text) < 500
+    with pytest.raises(DatoonError, match="aliases"):
+        read_yaml(text)
+
+
+def test_read_yaml_refuses_a_recursive_alias() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    with pytest.raises(DatoonError, match="aliases"):
+        read_yaml("rows: &r [{k: *r}]\n")
+
+
+def test_read_yaml_keeps_ordinary_anchors_and_merge_keys() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    text = (
+        "defaults: &d {role: viewer, active: true}\n"
+        "users:\n"
+        "  - {<<: *d, id: 1}\n"
+        "  - {<<: *d, id: 2, role: admin}\n"
+        "  - {<<: *d, id: 3}\n"
+    )
+    # The mapping has two list-free keys plus one list: still "one list value".
+    rows = read_yaml(text)
+    assert rows == [
+        {"role": "viewer", "active": True, "id": 1},
+        {"role": "admin", "active": True, "id": 2},
+        {"role": "viewer", "active": True, "id": 3},
+    ]
+
+
+def test_read_yaml_allows_alias_reuse_proportional_to_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datoon.readers import yaml as yaml_reader
+
+    # Drop the floor so only the per-character budget applies: one 50-item
+    # anchor reused by 300 rows is about 15k values from about 8 KB of YAML.
+    monkeypatch.setattr(yaml_reader, "_MIN_EXPANDED_VALUES", 1)
+    items = ",".join(f'"t{i}"' for i in range(50))
+    lines = [f"- {{id: 0, tags: &t [{items}]}}"]
+    lines += [f"- {{id: {i}, tags: *t}}" for i in range(1, 300)]
+    rows = yaml_reader.read_yaml("\n".join(lines) + "\n")
+    assert len(rows) == 300
+    assert rows[-1]["tags"][-1] == "t49"
+
+
+def test_read_yaml_without_aliases_is_never_over_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datoon.readers import yaml as yaml_reader
+
+    # A "*" inside a value is not an alias; it runs the check, which plain
+    # YAML always passes because it holds fewer values than characters.
+    monkeypatch.setattr(yaml_reader, "_MIN_EXPANDED_VALUES", 1)
+    text = "".join(f'- {{id: {i}, note: "a*b"}}\n' for i in range(2000))
+    assert len(yaml_reader.read_yaml(text)) == 2000
+
+
+def test_read_yaml_too_deep_is_a_datoon_error() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    with pytest.raises(DatoonError):
+        read_yaml("[" * 5000 + "]" * 5000)

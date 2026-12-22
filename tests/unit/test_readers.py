@@ -421,27 +421,36 @@ def test_read_yaml_refuses_an_alias_bomb() -> None:
 def test_read_yaml_refuses_a_recursive_alias() -> None:
     from datoon.readers.yaml import read_yaml
 
-    with pytest.raises(DatoonError, match="aliases"):
+    with pytest.raises(DatoonError, match="aliases") as info:
         read_yaml("rows: &r [{k: *r}]\n")
+    # Callers saw ValueError ("Circular reference detected") here before.
+    assert isinstance(info.value, ValueError)
 
 
-def test_read_yaml_keeps_ordinary_anchors_and_merge_keys() -> None:
+def test_read_yaml_allows_heavy_reuse_of_one_anchor() -> None:
     from datoon.readers.yaml import read_yaml
 
-    text = (
-        "defaults: &d {role: viewer, active: true}\n"
-        "users:\n"
-        "  - {<<: *d, id: 1}\n"
-        "  - {<<: *d, id: 2, role: admin}\n"
-        "  - {<<: *d, id: 3}\n"
-    )
-    # The mapping has two list-free keys plus one list: still "one list value".
+    # One 2000-item anchor reused by 120 rows: about 240k values from about
+    # 14 KB, roughly 17 values per character. Valid input; must stay allowed.
+    items = ",".join(str(i) for i in range(2000))
+    lines = [f"- {{id: 0, tags: &t [{items}]}}"]
+    lines += [f"- {{id: {i}, tags: *t}}" for i in range(1, 120)]
+    rows = read_yaml("\n".join(lines) + "\n")
+    assert len(rows) == 120
+    assert len(rows[-1]["tags"]) == 2000
+
+
+def test_read_yaml_counts_only_the_rows() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    # Aliases outside the rows expand to 10**7 values, but rows_to_json never
+    # writes them, so they must not count against the budget.
+    meta = ['  l0: &a0 ["x","x","x","x","x","x","x","x","x","x"]']
+    for i in range(1, 7):
+        meta.append(f"  l{i}: &a{i} [" + ",".join([f"*a{i - 1}"] * 10) + "]")
+    text = "meta:\n" + "\n".join(meta) + "\nrows:\n  - {id: 1, tag: *a0}\n"
     rows = read_yaml(text)
-    assert rows == [
-        {"role": "viewer", "active": True, "id": 1},
-        {"role": "admin", "active": True, "id": 2},
-        {"role": "viewer", "active": True, "id": 3},
-    ]
+    assert rows == [{"id": 1, "tag": ["x"] * 10}]
 
 
 def test_read_yaml_allows_alias_reuse_proportional_to_input(
@@ -475,5 +484,7 @@ def test_read_yaml_without_aliases_is_never_over_budget(
 def test_read_yaml_too_deep_is_a_datoon_error() -> None:
     from datoon.readers.yaml import read_yaml
 
-    with pytest.raises(DatoonError):
+    with pytest.raises(DatoonError, match="nested too deeply") as info:
         read_yaml("[" * 5000 + "]" * 5000)
+    # Still the RecursionError that callers saw before.
+    assert isinstance(info.value, RecursionError)

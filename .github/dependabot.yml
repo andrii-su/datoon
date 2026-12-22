@@ -35,6 +35,11 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    # semantic-release 26 needs Node >= 26.13 and release.yml runs Node 22, and
+    # no PR check runs the release job. Bump that major by hand, with Node.
+    ignore:
+      - dependency-name: "semantic-release"
+        update-types: ["version-update:semver-major"]
     groups:
       release-tooling:
         patterns: ["*"]

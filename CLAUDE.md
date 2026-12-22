@@ -116,11 +116,15 @@ It runs on pull requests and pushes to `main`. The old auto-sync-on-main flow wa
 ## Test Commands
 
 ```bash
+uv sync --all-extras
 uv run pytest
+uv run --with mypy mypy src/datoon
 uv run python scripts/validate_skill_sync.py
 uv run python scripts/validate_plugin_metadata.py
 uvx pre-commit run --all-files
 ```
+
+CI (`tests.yml`) runs the suite on Python 3.12, 3.13 and 3.14 with every extra at the newest allowed version (`uv run --isolated --with ".[dev,all]"`), once on the exact `uv.lock` versions with coverage (`--cov-fail-under=88`), and `mypy`. The newest-versions jobs catch a breaking release of an optional dependency (tokenizers 1.0 broke `hf:` while the lock still pinned 0.23). A lowest-versions job is not run: the oldest allowed `tiktoken` pulls a `regex` that has to be compiled from source.
 
 Conversion is pure Python (`toon-format`); no Node.js is needed for tests.
 

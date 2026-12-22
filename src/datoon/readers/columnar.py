@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 _INSTALL_HINT = "pip install 'datoon[columnar]'"
 
@@ -39,4 +39,6 @@ def read_avro(path: Path) -> list[dict[str, Any]]:
             f"Avro support requires the 'columnar' extra: {_INSTALL_HINT}"
         ) from exc
     with open(path, "rb") as f:
-        return list(fastavro.reader(f))
+        # Record schemas yield dicts; a non-record schema yields bare values,
+        # which the analyzer then skips as non-tabular.
+        return cast(list[dict[str, Any]], list(fastavro.reader(f)))

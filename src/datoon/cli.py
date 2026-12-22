@@ -8,6 +8,7 @@ import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from datoon import __version__
 from datoon.converter import DatoonError, convert_json_for_llm
@@ -149,6 +150,29 @@ def _resolve_format(input_path: str | None, format_override: str | None) -> str:
     return "json"
 
 
+# Errors the CLI reports as one "datoon error:" line instead of a traceback.
+# ImportError comes from a format whose optional extra is not installed.
+_USER_ERRORS = (OSError, ValueError, ImportError, DatoonError)
+
+
+def _read_rows(fmt: str, **source: Any) -> list[dict[str, Any]]:
+    """Run a format reader, reporting its library's own failures as DatoonError.
+
+    openpyxl, pyarrow, fastavro and numbers-parser raise their own exception
+    types for files they cannot read (``InvalidFileException`` for ``.xls``,
+    ``BadZipFile`` for a corrupt ``.xlsx``, ...). Only the read step is wrapped,
+    so a bug in datoon's own conversion code still surfaces as a traceback.
+    """
+    try:
+        return read_tabular(fmt, **source)
+    except _USER_ERRORS:
+        raise
+    except Exception as exc:
+        raise DatoonError(
+            f"Cannot read {fmt} input: {type(exc).__name__}: {exc}"
+        ) from exc
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint that executes conversion and returns process exit code."""
     parser = build_parser()
@@ -176,14 +200,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                     f"datoon error: --format {fmt} requires a file path, not stdin.\n"
                 )
                 return 1
-            rows = read_tabular(
+            rows = _read_rows(
                 fmt, path=Path(args.input), sheet=args.sheet, table=args.table
             )
             json_text = rows_to_json(rows)
             outcome = convert_json_for_llm(json_text, config)
         else:
             raw_input = _read_input(args.input)
-            rows = read_tabular(fmt, text=raw_input)
+            rows = _read_rows(fmt, text=raw_input)
             json_text = rows_to_json(rows)
             outcome = convert_json_for_llm(json_text, config)
 
@@ -194,7 +218,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             payload=outcome.report.as_dict(),
         )
         return 0
-    except (OSError, ValueError, DatoonError) as exc:
+    except _USER_ERRORS as exc:
         sys.stderr.write(f"datoon error: {exc}\n")
         return 1
 

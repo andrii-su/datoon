@@ -21,6 +21,8 @@ def read_jsonl(text: str) -> list[dict[str, Any]]:
             raise DatoonError(
                 f"Invalid JSONL at line {i}: {exc.msg} (pos={exc.pos})."
             ) from exc
+        except RecursionError as exc:
+            raise DatoonError(f"Invalid JSONL: line {i} is nested too deeply.") from exc
         if not isinstance(obj, dict):
             raise DatoonError(f"JSONL line {i} is not a JSON object.")
         rows.append(obj)

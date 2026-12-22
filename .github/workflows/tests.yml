@@ -27,3 +27,10 @@ jobs:
 
       - name: Run tests
         run: uv run --with ".[dev]" pytest
+
+      # The hf counter has one code path per tokenizers line (0.x encode,
+      # 1.x compile), so run its tests against a real release of each.
+      - name: Run tokenizer tests on tokenizers 0.x and 1.x
+        run: |
+          uv run --with ".[dev]" --with "tokenizers==0.23.*" pytest tests/unit/test_tokenizers.py
+          uv run --with ".[dev]" --with "tokenizers>=1,<2" pytest tests/unit/test_tokenizers.py

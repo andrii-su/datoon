@@ -19,7 +19,7 @@ Read this and `git log` first when resuming. Findings and their IDs are in `docs
 | 4 | `fix/claude-cache-digest` | F7 | |
 | 5 | `docs/accuracy-fixes` | F8, F12 | Avoids the README/INSTALL lines #99 edits. |
 | 6 | `ci/test-matrix` | F9: jobs with `--resolution highest` (3.12–3.14) and `lowest-direct` (3.12); floors raised to `pyyaml>=6.0.1`, `numbers-parser>=4.10.5` (older ones have no cp312 wheels) | After #99 merges: merge `main` in, keep #99's "tokenizers 0.x and 1.x" step (move it into the `locked` job). After `ci/security-setup` merges: SHA pins already match. |
-| 7 | `build/license-metadata` | F11 | Currently stacked on `ci/test-matrix`. No stacking allowed: before opening, recreate it from `main` with only the license and Typing classifier change (expect a small conflict in the classifiers with `ci/test-matrix`). |
+| 7 | `build/pep639-license` | F11 | Based on `main` (replaces the stacked `build/license-metadata`, which can be deleted). Conflicts in `classifiers` with `ci/test-matrix` (it adds 3.14): keep both changes. |
 
 ## Next
 

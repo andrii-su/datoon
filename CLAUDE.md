@@ -180,6 +180,8 @@ Security and privacy docs should state that the installer does not read or uploa
 ## Known Gaps
 
 - The saved subagent eval reports payload-token savings, not full end-to-end model token savings.
+- The 2026-12-23 health and security audit is `docs/audit/2026-12-23.md`: findings F1–F12, proposals P1–P2 and the fix order. Mark a finding fixed there in the PR that fixes it.
+- HF tests use a fake tokenizer; the real `tokenizers` API changed in 1.0 (`compile()`), so test against a real in-process tokenizer too.
 
 ## CI Hardening
 

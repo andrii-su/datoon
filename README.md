@@ -180,6 +180,10 @@ For the Claude Code plugin and Codex → [**INSTALL.md**](./INSTALL.md).
 | ORC | `.orc` | `datoon[columnar]` |
 | Apple Numbers | `.numbers` | `datoon[numbers]` |
 
+### Untrusted input
+
+datoon is built to read payloads it did not produce. Invalid input fails with an error instead of being guessed at. XML with a DOCTYPE is refused, because a DTD can hide entity expansion. YAML is loaded with `safe_load`, and rows whose aliases expand to more than 100 values per input character (and more than 1,000,000 values) are refused, because nested aliases can turn a few hundred bytes into gigabytes. datoon does not limit input size itself, so a service that accepts payloads from users should cap their size before calling it.
+
 ## How It Works
 
 1. **Detect format** — from `--format` flag, file extension, or default to JSON for stdin
@@ -201,7 +205,7 @@ Token estimates drive the savings gate, so pick the counter that fits the job. P
 | `chars` / `chars:<N>` | `ceil(len(text) / N)`, default `N = 3` | — |
 | `tiktoken` / `tiktoken:<encoding>` | tiktoken, default `o200k_base` | `datoon[tokens]` |
 | `claude:<model-id>` | Anthropic token counting API for that model | `datoon[claude]`, Anthropic credentials (e.g. `ANTHROPIC_API_KEY`) |
-| `hf:<repo-id>` | Hugging Face `tokenizers` tokenizer from the Hub | `datoon[hf]` |
+| `hf:<repo-id>` | Hugging Face `tokenizers` tokenizer from the Hub (tokenizers 0.23+ and 1.x); counts the payload alone: no special tokens, and the repo's truncation and padding settings are ignored | `datoon[hf]` |
 | a callable (Python) | your own function, reported as `custom` | — |
 
 Use the local counters (`auto`, `chars`, `tiktoken`) to gate payloads at runtime: they are fast and run locally (tiktoken fetches its encoding file once on first use). Use `claude:` or `hf:` in benchmarks and evals where counts for the target model matter. `claude:` makes network calls, and Anthropic documents its counts as estimates. Only `auto` falls back silently: an explicit spec with a missing package fails with an error that names the extra to install, and `claude:` without Anthropic credentials fails too. Every report records the resolved name in `tokenizer`.

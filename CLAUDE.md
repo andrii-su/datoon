@@ -100,6 +100,10 @@ CI workflow:
 
 It runs on pull requests and pushes to `main`. The old auto-sync-on-main flow was removed; PRs must include updated mirrors and `datoon.skill` before merge.
 
+## Plugin Version
+
+The `version` in `.claude-plugin/plugin.json`, `plugins/datoon/.codex-plugin/plugin.json` and `scripts/validate_plugin_metadata.py` is the plugin's own version, not the package version (owner, 2026-12-23). Bump it by hand, in all three places, only when the plugin itself changes. The plugin descriptions keep the "JSON-to-TOON" wording: the skill converts JSON only.
+
 ## Critical Invariants
 
 - Never change semantic values or key names during conversion.

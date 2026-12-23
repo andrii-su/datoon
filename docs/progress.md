@@ -14,23 +14,20 @@ Read this and `git log` first when resuming. Findings and their IDs are in `docs
 | #102 | F6: reader errors reported as `datoon error:` |
 | #104 | F9: test matrix (newest and lowest deps, Python 3.12–3.14); `pyyaml>=6.0.1`, `numbers-parser>=4.10.5` floors |
 | #106 | F8, F12: docs accuracy |
+| #107 | F11 (partly): SPDX license, `Typing :: Typed` |
+| #108 | ruff FLY002 in a refcount test, unblocks Dependabot #105 |
+| #109 | This file |
 | #94–#97 | Dependabot bumps (setup-uv v10.4.2, pyyaml, anthropic, tokenizers 1.0) |
 
 ## Open
 
-| PR | Branch | Finding |
-|---|---|---|
-| #107 | `build/pep639-license` | F11 (partly): SPDX license, `Typing :: Typed` |
-| #108 | `chore/ruff-fly002` | Unblocks Dependabot #105: keeps a deliberate `"".join` in a refcount test and silences ruff FLY002 |
-| #105 | Dependabot | pre-commit hooks 6.0.0, ruff 0.17.8, mdformat 1.0.0; comment `@dependabot rebase` after #108 merges |
-
-The stacked `build/license-metadata` branch is obsolete and can be deleted.
+Nothing from the audit. Dependabot #105 (pre-commit hooks) was rebased after #108.
 
 ## Still open in the audit
 
 - F4: stays proposal P1 (owner).
-- F10: owner-only repo settings (see questions below).
-- F11 rest: plugin `version` 1.4.1 (owner question below); optional sdist pruning. The plugin descriptions say "JSON-to-TOON", which is accurate: the skill converts JSON only, and only the CLI reads the other formats. Left unchanged.
+- F10: owner-only repo settings: private vulnerability reporting, required status checks in `protect-main`, `pypi` environment protection, secret-scanning extras.
+- F11 rest: optional sdist pruning.
 
 ## Known merge friction
 
@@ -41,9 +38,10 @@ Changes to adjacent rows of the audit status table conflict. Resolve by merging 
 - CHANGELOG.md stays frozen after 3.1.0; release notes come from commit and PR titles. No CHANGELOG entries in fix PRs.
 - Fix order: F2, F6, F7, F9, then F5/F10/F12. P1 and P2 stay proposals.
 - Each fix PR marks its finding "Fixed in #N" in the audit status column.
+- The plugin `version` is the plugin's own (1.4.1), not the package version. Bump it by hand only when the plugin itself changes.
+- Plugin descriptions keep the "JSON-to-TOON" wording.
 - Releases are cut automatically: merging a `fix:` PR to `main` runs `release.yml` (semantic-release tags and creates the GitHub Release), then `publish.yml` publishes to PyPI. The agent never triggers releases.
 
 ## Open questions for the owner
 
-- Plugin `version` (1.4.1, package is 3.1.x): bump it by hand, drop it, or leave it as the plugin's own version?
-- Repo settings from #101 (owner only): private vulnerability reporting, required status checks in `protect-main`, `pypi` environment protection, secret-scanning extras.
+- None. The F10 repo settings are with the owner.

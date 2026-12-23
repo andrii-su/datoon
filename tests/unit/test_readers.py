@@ -510,8 +510,15 @@ def test_read_xml_too_deep_is_a_datoon_error() -> None:
     assert isinstance(info.value, RecursionError)  # what callers saw before
 
 
-def test_read_jsonl_too_deep_is_a_datoon_error() -> None:
-    text = '{"a":' + "[" * 100_000 + "]" * 100_000 + "}\n"
+def test_read_jsonl_too_deep_is_a_datoon_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # How deep json.loads can go depends on the Python version and stack size
+    # (3.14 checks the real stack), so simulate the parser giving up.
+    def too_deep(_: str) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr("datoon.readers.jsonl.json.loads", too_deep)
     with pytest.raises(DatoonError, match="line 1 is nested too deeply") as info:
-        read_jsonl(text)
+        read_jsonl('{"a": 1}\n')
     assert isinstance(info.value, RecursionError)  # what callers saw before

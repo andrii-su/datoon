@@ -9,27 +9,24 @@ Read this and `git log` first when resuming. Findings and their IDs are in `docs
 | #98 | Audit report, this file |
 | #99 | F1, F3: hf counter on tokenizers 1.x; released as 3.1.2 |
 | #100 | F2: YAML alias expansion budget |
+| #101 | F5, F10: supply-chain hardening, SECURITY.md |
+| #103 | F7: Claude cache keyed by digest |
 | #94–#97 | Dependabot bumps (setup-uv v10.4.2, pyyaml, anthropic, tokenizers 1.0) |
 
 ## Open
 
 | PR | Branch | Finding |
 |---|---|---|
-| #101 | `ci/security-setup` | F5, F10 |
 | #102 | `fix/reader-errors` | F6 |
-| #103 | `fix/claude-cache-digest` | F7 |
 | #104 | `ci/test-matrix` | F9; raises the `pyyaml` and `numbers-parser` floors (owner to confirm) |
+| #105 | `docs/accuracy-fixes` | F8, F12, audit status, this file |
+| #106 | `build/pep639-license` | F11 |
 
-## Ready, pushed, no PR yet
-
-| Branch | Finding | Notes |
-|---|---|---|
-| `docs/accuracy-fixes` | F8, F12 docs; marks F1/F2/F3/F8/F12 fixed and restores the F2 reproduction table | Assumes it becomes #105; fix the status rows if the number differs. |
-| `build/pep639-license` | F11 | Conflicts in `classifiers` with #104 (3.14 line): keep both. Replaces the stacked `build/license-metadata`, which can be deleted. |
+Every open PR already writes the same "Fixed in #N" values in the audit status table, so the identical edits merge cleanly. The stacked `build/license-metadata` branch is obsolete and can be deleted.
 
 ## Known merge friction
 
-Each PR flips its own row in the audit status table. The rows are adjacent lines, so after one merges, the others may conflict there. Resolve by merging `main` in and keeping every "Fixed in" value.
+Changes to adjacent rows of the audit status table conflict. Resolve by merging `main` in and keeping every "Fixed in" value. Before committing a merge, check that `git diff --name-only --diff-filter=U` is empty and `git grep '^<<<<<<< '` finds nothing: a merge once got committed with conflict markers still in it.
 
 ## Owner decisions (2026-12-23)
 
@@ -41,4 +38,4 @@ Each PR flips its own row in the audit status table. The rows are adjacent lines
 ## Open questions for the owner
 
 - #104: OK to raise the floors to `pyyaml>=6.0.1` and `numbers-parser>=4.10.5`? The older versions cannot be installed from wheels on Python 3.12+. The alternative is to drop the `lowest-deps` job.
-- #101: turn on private vulnerability reporting before merging; the other settings are listed in the PR body.
+- Repo settings from #101 (owner only): private vulnerability reporting, required status checks in `protect-main`, `pypi` environment protection, secret-scanning extras.

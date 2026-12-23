@@ -1,13 +1,54 @@
 version: 2
+# Version updates wait out a cooldown so a bad release has time to be yanked;
+# security updates ignore the cooldown and open at once.
+# Patch and minor bumps are grouped into one PR per ecosystem; each major bump
+# gets its own PR, because a major (e.g. tokenizers 1.0) can break an extra.
 updates:
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      python-minor-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # semantic-release, pinned for .github/workflows/release.yml.
+  - package-ecosystem: "npm"
+    directory: "/.github/release"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    # semantic-release 26 needs Node >= 26.13 and release.yml runs Node 22, and
+    # no PR check runs the release job. Bump that major by hand, with Node.
+    ignore:
+      - dependency-name: "semantic-release"
+        update-types: ["version-update:semver-major"]
+    groups:
+      release-tooling:
+        patterns: ["*"]
+
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      pre-commit-hooks:
+        patterns: ["*"]

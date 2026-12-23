@@ -35,7 +35,28 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Run tests
-        run: uv run --isolated --with ".[dev,all]" pytest
+        run: uv run --isolated --resolution highest --with ".[dev,all]" pytest
+
+  # The oldest version of every direct dependency and extra that the ranges in
+  # pyproject.toml allow, on the oldest supported Python. Proves the floors
+  # install and work (see the pyyaml and numbers-parser notes in CLAUDE.md).
+  lowest-deps:
+    name: unit-tests (py3.12, lowest direct deps)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: >-
+          uv run --isolated --resolution lowest-direct --with ".[dev,all]" pytest
 
   # The exact versions in uv.lock, with coverage; fails if uv.lock is stale.
   locked:

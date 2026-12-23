@@ -58,7 +58,7 @@ Select the token counter with `--tokenizer <spec>` (CLI), `ConversionConfig(toke
 | `claude:<model-id>` | Anthropic token counting API | `datoon[claude]`, Anthropic credentials (e.g. `ANTHROPIC_API_KEY`) |
 | `hf:<repo-id>` | Hugging Face `tokenizers` tokenizer | `datoon[hf]` |
 
-Local counters suit runtime gating; `claude:` and `hf:` suit benchmarks and evals where counts for the target model matter. `claude:` makes network calls, and Anthropic documents its counts as estimates. `hf:` downloads the tokenizer from the Hugging Face Hub on first use.
+Local counters suit runtime gating; `claude:` and `hf:` suit benchmarks and evals where counts for the target model matter. `claude:` makes network calls, and Anthropic documents its counts as estimates. `hf:` downloads the tokenizer from the Hugging Face Hub on first use and counts the payload alone, without special tokens and ignoring any truncation or padding the repo's `tokenizer.json` sets.
 
 ```bash
 datoon input.json --tokenizer claude:claude-opus-5-5 --report-stdout

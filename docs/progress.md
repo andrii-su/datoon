@@ -24,6 +24,12 @@ Read this and `git log` first when resuming. Findings and their IDs are in `docs
 
 Every open PR already writes the same "Fixed in #N" values in the audit status table, so the identical edits merge cleanly. The stacked `build/license-metadata` branch is obsolete and can be deleted.
 
+## Next (when a PR slot is free)
+
+- F11 rest, a small PR: plugin descriptions in `.claude-plugin/plugin.json` and `plugins/datoon/.codex-plugin/plugin.json` still say JSON only, while the CLI reads ten formats. Their `version` stays 1.4.1; keeping it current needs release automation, so ask the owner first.
+- #104 and #107 touch adjacent classifier lines in `pyproject.toml`. Merge `main` into whichever lands second.
+- F4 stays proposal P1 (owner).
+
 ## Known merge friction
 
 Changes to adjacent rows of the audit status table conflict. Resolve by merging `main` in and keeping every "Fixed in" value. Before committing a merge, check that `git diff --name-only --diff-filter=U` is empty and `git grep '^<<<<<<< '` finds nothing: a merge once got committed with conflict markers still in it.
@@ -38,4 +44,5 @@ Changes to adjacent rows of the audit status table conflict. Resolve by merging 
 ## Open questions for the owner
 
 - #104: OK to raise the floors to `pyyaml>=6.0.1` and `numbers-parser>=4.10.5`? The older versions cannot be installed from wheels on Python 3.12+. The alternative is to drop the `lowest-deps` job.
+- Plugin `version` (1.4.1, package is 3.1.x): bump it by hand, drop it, or leave it as the plugin's own version?
 - Repo settings from #101 (owner only): private vulnerability reporting, required status checks in `protect-main`, `pypi` environment protection, secret-scanning extras.

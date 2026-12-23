@@ -174,12 +174,19 @@ Security and privacy docs should state that the installer does not read or uploa
 ## Known Gaps
 
 - The saved subagent eval reports payload-token savings, not full end-to-end model token savings.
+- The 2026-12-23 health and security audit is `docs/audit/2026-12-23.md`: findings F1–F12, proposals P1–P2 and the fix order. Mark a finding fixed there in the PR that fixes it.
+- HF tests use a fake tokenizer; the real `tokenizers` API changed in 1.0 (`compile()`), so test against a real in-process tokenizer too.
 
 ## CI Hardening
 
 Checked with Plumber (`plumber analyze`, getplumber.io; CI/CD config only, not code or dependency scanning):
 
-- Third-party actions (non-`actions/*`) are pinned to a commit SHA with a version comment; Dependabot bumps them.
+- Every action, `actions/*` included, is pinned to a full commit SHA with an exact version comment (`# v7.0.1`); Dependabot bumps them in one grouped PR.
+- semantic-release is pinned in `.github/release/package.json` + `package-lock.json` and installed with `npm ci`; `release.yml` must not use `npx` with unpinned packages. 25.x is the last line that runs on Node 22 (26.x needs Node >= 26.13); bump Node in `release.yml` together with a 26.x bump.
+- `zizmor` fails the Workflow lint check on findings. Suppress only with an inline `# zizmor: ignore[...]` and a comment saying why (see `publish.yml`, `workflow_run`).
+- Permissions are `contents: read` at workflow level; write scopes (`contents`, `id-token`, `pages`, `attestations`, `security-events`) are granted per job.
+- `scorecard.yml` runs OpenSSF Scorecard weekly and on pushes to `main`, uploading SARIF to code scanning. CodeQL uses default setup, so there is no CodeQL workflow file (an advanced CodeQL workflow would conflict with it).
+- `publish.yml` attests build provenance (`actions/attest-build-provenance`) and publishes with trusted publishing, which also uploads PEP 740 attestations.
 - Every `actions/checkout` sets `persist-credentials: false`. Workflows need no git push via persisted token (semantic-release uses `GITHUB_TOKEN` env).
 - Every workflow declares `permissions:` (default `contents: read`).
 - Tag ruleset `protect-tags` (repo setting, all tags) restricts only deletion and non-fast-forward. Plumber ISSUE-510 stays open (score 90/100) by owner decision, 2026-12-17: it also wants Restrict creations/updates, but those block semantic-release, which pushes tags with `GITHUB_TOKEN`. Verified with a probe PR (#91): `GH013 ... Cannot create ref due to creations being restricted.` Personal repos cannot add GitHub Actions to the bypass list; the alternative (deploy key or GitHub App in bypass) was rejected as a long-lived write secret. Do not enable those two rules without changing how `release.yml` pushes tags.

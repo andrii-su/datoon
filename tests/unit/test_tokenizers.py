@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Iterator
 from types import ModuleType, SimpleNamespace
@@ -261,6 +262,60 @@ def test_claude_caches_counts_per_text(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(payload_calls) == 1
 
 
+def test_claude_cache_holds_no_copy_of_the_payload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cache keys on a digest, so a counted payload is not kept alive."""
+    client = _FakeAnthropicClient()
+    _install_fake_client(monkeypatch, client)
+    counter, _ = resolve_tokenizer("claude:test-model")
+    payload = "".join(["sensitive ", "payload"])  # a fresh, unshared string
+
+    before = sys.getrefcount(payload)
+    counter(payload)
+    client.messages.calls.clear()  # the fake's own call log holds the text
+
+    assert sys.getrefcount(payload) == before
+
+
+def test_claude_cache_evicts_least_recently_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _FakeAnthropicClient()
+    _install_fake_client(monkeypatch, client)
+    monkeypatch.setattr(tokenizers, "_CLAUDE_COUNT_CACHE_SIZE", 2)
+    counter, _ = resolve_tokenizer("claude:test-model")
+
+    for text in ["a", "b", "a", "c", "a", "b"]:
+        counter(text)
+
+    sent = [
+        call["messages"][0]["content"]
+        for call in client.messages.calls
+        if call["messages"][0]["content"] != "x"
+    ]
+    # "a" stays cached because it was used again; "b" was evicted by "c".
+    assert sent == ["a", "b", "c", "b"]
+
+
+def test_claude_counter_keeps_the_lru_cache_methods(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The counter used to be an lru_cache function; its methods still work."""
+    _install_fake_client(monkeypatch, _FakeAnthropicClient())
+    counter, _ = resolve_tokenizer("claude:test-model")
+
+    counter("a")
+    counter("a")
+    counter("b")
+    info = counter.cache_info()  # type: ignore[attr-defined]
+    assert (info.hits, info.misses, info.currsize) == (1, 2, 2)
+    assert info.maxsize == tokenizers._CLAUDE_COUNT_CACHE_SIZE
+
+    counter.cache_clear()  # type: ignore[attr-defined]
+    assert counter.cache_info().currsize == 0  # type: ignore[attr-defined]
+
+
 def test_claude_count_never_below_one(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _FakeAnthropicClient()
     client.messages.count_tokens = (  # type: ignore[method-assign]
@@ -322,10 +377,16 @@ def test_claude_api_failure_is_a_datoon_error(
 
 
 class _FakeHFTokenizer:
-    """Fake ``tokenizers.Tokenizer``: one id per whitespace-separated word."""
+    """Fake 0.x ``tokenizers.Tokenizer``: one id per whitespace-separated word."""
 
     def __init__(self) -> None:
         self.special_tokens_flags: list[bool] = []
+
+    def no_truncation(self) -> None:
+        pass
+
+    def no_padding(self) -> None:
+        pass
 
     def encode(self, text: str, add_special_tokens: bool = True) -> Any:
         self.special_tokens_flags.append(add_special_tokens)
@@ -363,4 +424,111 @@ def test_hf_requires_a_repo_id(spec: str) -> None:
 def test_hf_without_package_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "tokenizers", None)  # type: ignore[arg-type]
     with pytest.raises(DatoonError, match=r'pip install "datoon\[hf\]"'):
+        resolve_tokenizer("hf:org/model")
+
+
+# A word-level tokenizer whose tokenizer.json stores truncation to 2 tokens and
+# padding to 4, as some Hub repos do. Both settings must not reach the count.
+_WORD_TOKENIZER_JSON = json.dumps(
+    {
+        "version": "1.0",
+        "truncation": {
+            "direction": "Right",
+            "max_length": 2,
+            "strategy": "LongestFirst",
+            "stride": 0,
+        },
+        "padding": {
+            "strategy": {"Fixed": 4},
+            "direction": "Right",
+            "pad_to_multiple_of": None,
+            "pad_id": 0,
+            "pad_type_id": 0,
+            "pad_token": "[UNK]",
+        },
+        "added_tokens": [],
+        "normalizer": None,
+        "pre_tokenizer": {"type": "Whitespace"},
+        "post_processor": None,
+        "decoder": None,
+        "model": {
+            "type": "WordLevel",
+            "vocab": {"[UNK]": 0, "a": 1, "b": 2},
+            "unk_token": "[UNK]",
+        },
+    }
+)
+
+
+def _real_hf_counter(monkeypatch: pytest.MonkeyPatch) -> tokenizers.TokenCounter:
+    """Resolve ``hf:`` to a real in-process ``tokenizers.Tokenizer`` (no network)."""
+    hf = pytest.importorskip("tokenizers")
+    monkeypatch.setattr(
+        tokenizers,
+        "_hf_tokenizer",
+        lambda repo_id: hf.Tokenizer.from_str(_WORD_TOKENIZER_JSON),
+    )
+    counter, _ = resolve_tokenizer("hf:local/word-level")
+    return counter
+
+
+def test_hf_counts_with_the_installed_tokenizers_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Runs against whichever tokenizers is installed: 0.x and 1.x differ in API."""
+    counter = _real_hf_counter(monkeypatch)
+    assert counter("a b") == 2
+
+
+def test_hf_ignores_truncation_stored_in_the_tokenizer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counter = _real_hf_counter(monkeypatch)
+    assert counter("a b a b a") == 5
+
+
+def test_hf_ignores_padding_stored_in_the_tokenizer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counter = _real_hf_counter(monkeypatch)
+    assert counter("a") == 1
+
+
+class _FakeCompilingTokenizer:
+    """Fake 1.x ``tokenizers.Tokenizer``: encoding goes through ``compile()``."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.encode_kwargs: list[dict[str, Any]] = []
+
+    def compile(self) -> Any:
+        if self.error is not None:
+            raise self.error
+
+        def encode(text: str, **kwargs: Any) -> Any:
+            self.encode_kwargs.append(kwargs)
+            return SimpleNamespace(ids=list(range(len(text.split()))))
+
+        return SimpleNamespace(encode=encode)
+
+
+def test_hf_compiles_on_tokenizers_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeCompilingTokenizer()
+    monkeypatch.setattr(tokenizers, "_hf_tokenizer", lambda repo_id: fake)
+
+    counter, _ = resolve_tokenizer("hf:org/model")
+
+    assert counter("one two three") == 3
+    assert fake.encode_kwargs == [
+        {"add_special_tokens": False, "padding": None, "truncation": None}
+    ]
+
+
+def test_hf_compile_failure_is_a_datoon_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeCompilingTokenizer(error=ValueError("unknown component"))
+    monkeypatch.setattr(tokenizers, "_hf_tokenizer", lambda repo_id: fake)
+
+    with pytest.raises(DatoonError, match="Could not prepare Hugging Face tokenizer"):
         resolve_tokenizer("hf:org/model")

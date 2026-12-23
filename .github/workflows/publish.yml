@@ -5,7 +5,10 @@ name: Publish to PyPI
 # workflow keys off the Release workflow's completion instead, and publishes
 # only when the current main HEAD carries a new version tag.
 
-on:
+# zizmor: workflow_run is safe here. "Release" runs only on pushes to main, never
+# on pull requests, and this workflow checks out main and then the release tag,
+# never code from the triggering run.
+on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: ["Release"]
     types: [completed]
@@ -13,10 +16,14 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   build:
+    permissions:
+      contents: read
+      # Sign the build provenance attestation (Sigstore, via OIDC).
+      id-token: write
+      attestations: write
     if: >-
       github.event_name == 'workflow_dispatch'
       || github.event.workflow_run.conclusion == 'success'
@@ -24,7 +31,7 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: main
@@ -32,9 +39,11 @@ jobs:
 
       - name: Resolve version to publish
         id: ver
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           version="$(git tag --points-at HEAD | sed 's/^v//' | head -1)"
-          if [ -z "$version" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ -z "$version" ] && [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             version="$(git describe --tags --abbrev=0 | sed 's/^v//')"
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
@@ -46,19 +55,27 @@ jobs:
 
       - name: Check out the exact release tag
         if: steps.ver.outputs.version != ''
-        run: git checkout "v${{ steps.ver.outputs.version }}"
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: git checkout "v${VERSION}"
 
       - name: Install uv
         if: steps.ver.outputs.version != ''
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Build distributions
         if: steps.ver.outputs.version != ''
         run: uv build
 
+      - name: Attest build provenance
+        if: steps.ver.outputs.version != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
       - name: Upload distributions
         if: steps.ver.outputs.version != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
@@ -67,12 +84,16 @@ jobs:
     needs: build
     if: needs.build.outputs.version != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted publishing to PyPI; the action also uploads PEP 740 attestations.
+      id-token: write
     environment:
       name: pypi
       url: https://pypi.org/project/datoon/
     steps:
       - name: Download distributions
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/

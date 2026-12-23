@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "Smart structured-data-to-TOON gateway with pragmatic auto-gating for LLM prompts."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Andrii Suruhov", email = "andrii.suruhov@gmail.com" }
 ]
@@ -18,8 +19,8 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent"
+    "Operating System :: OS Independent",
+    "Typing :: Typed"
 ]
 dependencies = [
     "toon-format>=1.2.0,<2",

@@ -391,6 +391,7 @@ dev = [
     { name = "pyarrow" },
     { name = "pytest" },
     { name = "pyyaml" },
+    { name = "tokenizers" },
 ]
 excel = [
     { name = "openpyxl" },
@@ -423,6 +424,7 @@ requires-dist = [
     { name = "pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "pyyaml", marker = "extra == 'yaml'", specifier = ">=6.0" },
     { name = "tiktoken", marker = "extra == 'tokens'", specifier = ">=0.13.0" },
+    { name = "tokenizers", marker = "extra == 'dev'", specifier = ">=0.23.0" },
     { name = "tokenizers", marker = "extra == 'hf'", specifier = ">=0.23.0" },
     { name = "toon-format", specifier = ">=1.2.0,<2" },
 ]

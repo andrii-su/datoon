@@ -23,7 +23,14 @@ jobs:
           persist-credentials: false
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Run tests
         run: uv run --with ".[dev]" pytest
+
+      # The hf counter has one code path per tokenizers line (0.x encode,
+      # 1.x compile), so run its tests against a real release of each.
+      - name: Run tokenizer tests on tokenizers 0.x and 1.x
+        run: |
+          uv run --with ".[dev]" --with "tokenizers==0.23.*" pytest tests/unit/test_tokenizers.py
+          uv run --with ".[dev]" --with "tokenizers>=1,<2" pytest tests/unit/test_tokenizers.py

@@ -19,8 +19,8 @@ Read this and `git log` first when resuming. Findings and their IDs are in `docs
 |---|---|---|
 | #102 | `fix/reader-errors` | F6 |
 | #104 | `ci/test-matrix` | F9; raises the `pyyaml` and `numbers-parser` floors (owner to confirm) |
-| #105 | `docs/accuracy-fixes` | F8, F12, audit status, this file |
-| #106 | `build/pep639-license` | F11 |
+| #106 | `docs/accuracy-fixes` | F8, F12, audit status, this file |
+| #107 | `build/pep639-license` | F11 (partly) |
 
 Every open PR already writes the same "Fixed in #N" values in the audit status table, so the identical edits merge cleanly. The stacked `build/license-metadata` branch is obsolete and can be deleted.
 

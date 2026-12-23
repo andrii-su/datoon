@@ -395,3 +395,96 @@ def test_format_sets_disjoint() -> None:
 
 def test_all_formats_is_union() -> None:
     assert ALL_FORMATS == BINARY_FORMATS | TEXT_FORMATS
+
+
+# --- YAML aliases -----------------------------------------------------------
+
+
+def _alias_bomb(levels: int) -> str:
+    """YAML whose aliases expand to 10**levels strings: a few hundred bytes."""
+    lines = ['- {k0: &a0 ["x","x","x","x","x","x","x","x","x","x"]}']
+    for i in range(1, levels):
+        aliases = ",".join([f"*a{i - 1}"] * 10)
+        lines.append(f"- {{k{i}: &a{i} [{aliases}]}}")
+    return "\n".join(lines) + "\n"
+
+
+def test_read_yaml_refuses_an_alias_bomb() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    text = _alias_bomb(9)  # 10**9 values if expanded; must fail fast
+    assert len(text) < 500
+    with pytest.raises(DatoonError, match="aliases"):
+        read_yaml(text)
+
+
+def test_read_yaml_refuses_a_recursive_alias() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    with pytest.raises(DatoonError, match="aliases") as info:
+        read_yaml("rows: &r [{k: *r}]\n")
+    # Callers saw ValueError ("Circular reference detected") here before.
+    assert isinstance(info.value, ValueError)
+
+
+def test_read_yaml_allows_heavy_reuse_of_one_anchor() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    # One 2000-item anchor reused by 120 rows: about 240k values from about
+    # 14 KB, roughly 17 values per character. Valid input; must stay allowed.
+    items = ",".join(str(i) for i in range(2000))
+    lines = [f"- {{id: 0, tags: &t [{items}]}}"]
+    lines += [f"- {{id: {i}, tags: *t}}" for i in range(1, 120)]
+    rows = read_yaml("\n".join(lines) + "\n")
+    assert len(rows) == 120
+    assert len(rows[-1]["tags"]) == 2000
+
+
+def test_read_yaml_counts_only_the_rows() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    # Aliases outside the rows expand to 10**7 values, but rows_to_json never
+    # writes them, so they must not count against the budget.
+    meta = ['  l0: &a0 ["x","x","x","x","x","x","x","x","x","x"]']
+    for i in range(1, 7):
+        meta.append(f"  l{i}: &a{i} [" + ",".join([f"*a{i - 1}"] * 10) + "]")
+    text = "meta:\n" + "\n".join(meta) + "\nrows:\n  - {id: 1, tag: *a0}\n"
+    rows = read_yaml(text)
+    assert rows == [{"id": 1, "tag": ["x"] * 10}]
+
+
+def test_read_yaml_allows_alias_reuse_proportional_to_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datoon.readers import yaml as yaml_reader
+
+    # Drop the floor so only the per-character budget applies: one 50-item
+    # anchor reused by 300 rows is about 15k values from about 8 KB of YAML.
+    monkeypatch.setattr(yaml_reader, "_MIN_EXPANDED_VALUES", 1)
+    items = ",".join(f'"t{i}"' for i in range(50))
+    lines = [f"- {{id: 0, tags: &t [{items}]}}"]
+    lines += [f"- {{id: {i}, tags: *t}}" for i in range(1, 300)]
+    rows = yaml_reader.read_yaml("\n".join(lines) + "\n")
+    assert len(rows) == 300
+    assert rows[-1]["tags"][-1] == "t49"
+
+
+def test_read_yaml_without_aliases_is_never_over_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datoon.readers import yaml as yaml_reader
+
+    # A "*" inside a value is not an alias; it runs the check, which plain
+    # YAML always passes because it holds fewer values than characters.
+    monkeypatch.setattr(yaml_reader, "_MIN_EXPANDED_VALUES", 1)
+    text = "".join(f'- {{id: {i}, note: "a*b"}}\n' for i in range(2000))
+    assert len(yaml_reader.read_yaml(text)) == 2000
+
+
+def test_read_yaml_too_deep_is_a_datoon_error() -> None:
+    from datoon.readers.yaml import read_yaml
+
+    with pytest.raises(DatoonError, match="nested too deeply") as info:
+        read_yaml("[" * 5000 + "]" * 5000)
+    # Still the RecursionError that callers saw before.
+    assert isinstance(info.value, RecursionError)

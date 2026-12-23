@@ -213,9 +213,33 @@ def _hf_tokenizer(repo_id: str) -> Any:
 def _hf_counter(tokenizer: Any) -> TokenCounter:
     """Build a counter over a loaded ``tokenizers.Tokenizer``.
 
-    Special tokens (BOS/EOS) are not added: the count covers the payload text
-    only, as it would appear inside a larger prompt.
+    Works with tokenizers 0.x, where ``Tokenizer.encode`` exists, and 1.x,
+    where encoding goes through ``Tokenizer.compile()``.
+
+    The count covers the payload text only, as it would appear inside a larger
+    prompt: special tokens (BOS/EOS) are not added, and any truncation or
+    padding stored in the repo's ``tokenizer.json`` is switched off, so a
+    payload is neither cut at ``max_length`` nor padded up to a fixed length.
     """
+    if hasattr(tokenizer, "compile"):  # tokenizers >= 1.0
+        try:
+            compiled = tokenizer.compile()
+        except Exception as exc:  # unknown component or setting in tokenizer.json
+            raise DatoonError(
+                f"Could not prepare Hugging Face tokenizer: {type(exc).__name__}: {exc}"
+            ) from exc
+
+        def count_compiled(text: str) -> int:
+            encoding = compiled.encode(
+                text, add_special_tokens=False, padding=None, truncation=None
+            )
+            return max(1, len(encoding.ids))
+
+        return count_compiled
+
+    # tokenizers 0.x: the tokenizer is datoon's own copy, so switch it off here.
+    tokenizer.no_truncation()
+    tokenizer.no_padding()
 
     def count(text: str) -> int:
         return max(1, len(tokenizer.encode(text, add_special_tokens=False).ids))

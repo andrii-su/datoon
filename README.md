@@ -180,6 +180,10 @@ For the Claude Code plugin and Codex → [**INSTALL.md**](./INSTALL.md).
 | ORC | `.orc` | `datoon[columnar]` |
 | Apple Numbers | `.numbers` | `datoon[numbers]` |
 
+### Untrusted input
+
+datoon is built to read payloads it did not produce. Invalid input fails with an error instead of being guessed at. XML with a DOCTYPE is refused, because a DTD can hide entity expansion. YAML is loaded with `safe_load`, and rows whose aliases expand to more than 100 values per input character (and more than 1,000,000 values) are refused, because nested aliases can turn a few hundred bytes into gigabytes. datoon does not limit input size itself, so a service that accepts payloads from users should cap their size before calling it.
+
 ## How It Works
 
 1. **Detect format** — from `--format` flag, file extension, or default to JSON for stdin

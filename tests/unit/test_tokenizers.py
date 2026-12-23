@@ -297,6 +297,24 @@ def test_claude_cache_evicts_least_recently_used(
     assert sent == ["a", "b", "c", "b"]
 
 
+def test_claude_counter_keeps_the_lru_cache_methods(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The counter used to be an lru_cache function; its methods still work."""
+    _install_fake_client(monkeypatch, _FakeAnthropicClient())
+    counter, _ = resolve_tokenizer("claude:test-model")
+
+    counter("a")
+    counter("a")
+    counter("b")
+    info = counter.cache_info()  # type: ignore[attr-defined]
+    assert (info.hits, info.misses, info.currsize) == (1, 2, 2)
+    assert info.maxsize == tokenizers._CLAUDE_COUNT_CACHE_SIZE
+
+    counter.cache_clear()  # type: ignore[attr-defined]
+    assert counter.cache_info().currsize == 0  # type: ignore[attr-defined]
+
+
 def test_claude_count_never_below_one(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _FakeAnthropicClient()
     client.messages.count_tokens = (  # type: ignore[method-assign]

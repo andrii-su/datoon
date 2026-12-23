@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Iterator
 from types import ModuleType, SimpleNamespace
@@ -376,10 +377,16 @@ def test_claude_api_failure_is_a_datoon_error(
 
 
 class _FakeHFTokenizer:
-    """Fake ``tokenizers.Tokenizer``: one id per whitespace-separated word."""
+    """Fake 0.x ``tokenizers.Tokenizer``: one id per whitespace-separated word."""
 
     def __init__(self) -> None:
         self.special_tokens_flags: list[bool] = []
+
+    def no_truncation(self) -> None:
+        pass
+
+    def no_padding(self) -> None:
+        pass
 
     def encode(self, text: str, add_special_tokens: bool = True) -> Any:
         self.special_tokens_flags.append(add_special_tokens)
@@ -417,4 +424,111 @@ def test_hf_requires_a_repo_id(spec: str) -> None:
 def test_hf_without_package_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "tokenizers", None)  # type: ignore[arg-type]
     with pytest.raises(DatoonError, match=r'pip install "datoon\[hf\]"'):
+        resolve_tokenizer("hf:org/model")
+
+
+# A word-level tokenizer whose tokenizer.json stores truncation to 2 tokens and
+# padding to 4, as some Hub repos do. Both settings must not reach the count.
+_WORD_TOKENIZER_JSON = json.dumps(
+    {
+        "version": "1.0",
+        "truncation": {
+            "direction": "Right",
+            "max_length": 2,
+            "strategy": "LongestFirst",
+            "stride": 0,
+        },
+        "padding": {
+            "strategy": {"Fixed": 4},
+            "direction": "Right",
+            "pad_to_multiple_of": None,
+            "pad_id": 0,
+            "pad_type_id": 0,
+            "pad_token": "[UNK]",
+        },
+        "added_tokens": [],
+        "normalizer": None,
+        "pre_tokenizer": {"type": "Whitespace"},
+        "post_processor": None,
+        "decoder": None,
+        "model": {
+            "type": "WordLevel",
+            "vocab": {"[UNK]": 0, "a": 1, "b": 2},
+            "unk_token": "[UNK]",
+        },
+    }
+)
+
+
+def _real_hf_counter(monkeypatch: pytest.MonkeyPatch) -> tokenizers.TokenCounter:
+    """Resolve ``hf:`` to a real in-process ``tokenizers.Tokenizer`` (no network)."""
+    hf = pytest.importorskip("tokenizers")
+    monkeypatch.setattr(
+        tokenizers,
+        "_hf_tokenizer",
+        lambda repo_id: hf.Tokenizer.from_str(_WORD_TOKENIZER_JSON),
+    )
+    counter, _ = resolve_tokenizer("hf:local/word-level")
+    return counter
+
+
+def test_hf_counts_with_the_installed_tokenizers_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Runs against whichever tokenizers is installed: 0.x and 1.x differ in API."""
+    counter = _real_hf_counter(monkeypatch)
+    assert counter("a b") == 2
+
+
+def test_hf_ignores_truncation_stored_in_the_tokenizer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counter = _real_hf_counter(monkeypatch)
+    assert counter("a b a b a") == 5
+
+
+def test_hf_ignores_padding_stored_in_the_tokenizer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counter = _real_hf_counter(monkeypatch)
+    assert counter("a") == 1
+
+
+class _FakeCompilingTokenizer:
+    """Fake 1.x ``tokenizers.Tokenizer``: encoding goes through ``compile()``."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.encode_kwargs: list[dict[str, Any]] = []
+
+    def compile(self) -> Any:
+        if self.error is not None:
+            raise self.error
+
+        def encode(text: str, **kwargs: Any) -> Any:
+            self.encode_kwargs.append(kwargs)
+            return SimpleNamespace(ids=list(range(len(text.split()))))
+
+        return SimpleNamespace(encode=encode)
+
+
+def test_hf_compiles_on_tokenizers_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeCompilingTokenizer()
+    monkeypatch.setattr(tokenizers, "_hf_tokenizer", lambda repo_id: fake)
+
+    counter, _ = resolve_tokenizer("hf:org/model")
+
+    assert counter("one two three") == 3
+    assert fake.encode_kwargs == [
+        {"add_special_tokens": False, "padding": None, "truncation": None}
+    ]
+
+
+def test_hf_compile_failure_is_a_datoon_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeCompilingTokenizer(error=ValueError("unknown component"))
+    monkeypatch.setattr(tokenizers, "_hf_tokenizer", lambda repo_id: fake)
+
+    with pytest.raises(DatoonError, match="Could not prepare Hugging Face tokenizer"):
         resolve_tokenizer("hf:org/model")

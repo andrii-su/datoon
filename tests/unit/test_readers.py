@@ -488,3 +488,37 @@ def test_read_yaml_too_deep_is_a_datoon_error() -> None:
         read_yaml("[" * 5000 + "]" * 5000)
     # Still the RecursionError that callers saw before.
     assert isinstance(info.value, RecursionError)
+
+
+# --- Parse failures are DatoonError -----------------------------------------
+
+
+def test_read_csv_field_over_the_limit_is_a_datoon_error() -> None:
+    import csv
+
+    text = "a,b\n" + "x" * (csv.field_size_limit() + 1) + ",1\n"
+    with pytest.raises(DatoonError, match="Invalid CSV") as info:
+        read_csv(text)
+    # Still a csv.Error, for callers that caught it before.
+    assert isinstance(info.value, csv.Error)
+
+
+def test_read_xml_too_deep_is_a_datoon_error() -> None:
+    text = "<r><i>" + "<a>" * 3000 + "x" + "</a>" * 3000 + "</i></r>"
+    with pytest.raises(DatoonError, match="nested too deeply") as info:
+        read_xml(text)
+    assert isinstance(info.value, RecursionError)  # what callers saw before
+
+
+def test_read_jsonl_too_deep_is_a_datoon_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # How deep json.loads can go depends on the Python version and stack size
+    # (3.14 checks the real stack), so simulate the parser giving up.
+    def too_deep(_: str) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr("datoon.readers.jsonl.json.loads", too_deep)
+    with pytest.raises(DatoonError, match="line 1 is nested too deeply") as info:
+        read_jsonl('{"a": 1}\n')
+    assert isinstance(info.value, RecursionError)  # what callers saw before

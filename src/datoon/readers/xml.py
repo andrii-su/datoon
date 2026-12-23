@@ -13,7 +13,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from datoon.errors import DatoonError
+from datoon.errors import DatoonError, _NestingTooDeepError
 from datoon.readers._coerce import coerce_scalar as _coerce
 
 _DOCTYPE_RE = re.compile(r"<!DOCTYPE", re.IGNORECASE)
@@ -41,7 +41,10 @@ def read_xml(text: str) -> list[dict[str, Any]]:
     dominant_tag = max(tag_counts, key=lambda t: tag_counts[t])
     items = [c for c in children if c.tag == dominant_tag]
 
-    return [_element_to_dict(item) for item in items]
+    try:
+        return [_element_to_dict(item) for item in items]
+    except RecursionError as exc:
+        raise _NestingTooDeepError("Invalid XML: nested too deeply.") from exc
 
 
 def _element_to_dict(element: ET.Element) -> dict[str, Any]:

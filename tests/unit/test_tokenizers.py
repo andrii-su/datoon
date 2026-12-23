@@ -269,7 +269,8 @@ def test_claude_cache_holds_no_copy_of_the_payload(
     client = _FakeAnthropicClient()
     _install_fake_client(monkeypatch, client)
     counter, _ = resolve_tokenizer("claude:test-model")
-    payload = "".join(["sensitive ", "payload"])  # a fresh, unshared string
+    # A literal would be interned and shared; join builds a fresh string.
+    payload = "".join(["sensitive ", "payload"])  # noqa: FLY002
 
     before = sys.getrefcount(payload)
     counter(payload)

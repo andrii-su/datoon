@@ -1,16 +1,5 @@
 > After 3.1.0, release notes are published only in [GitHub Releases](https://github.com/andrii-su/datoon/releases). This file is no longer updated.
 
-## Unreleased
-
-### Added
-
-* `hf:` token counts support tokenizers 1.x (`Tokenizer.compile()`), as well as 0.23.x. With tokenizers 1.0, every `hf:` count raised `AttributeError`.
-
-### Fixed
-
-* `hf:` counts now ignore the truncation and padding a repo's `tokenizer.json` may set. Before, a payload longer than `max_length` was undercounted, and a short payload was padded up to a fixed length.
-
-
 # [3.1.0](https://github.com/andrii-su/datoon/compare/v3.0.0...v3.1.0) (2026-11-12)
 
 

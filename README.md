@@ -291,6 +291,10 @@ outcome = convert_data_for_llm(rows)
 send_to_model(outcome.payload_text)
 ```
 
+`convert_data_for_llm` follows `json.dumps` rules for keys: `int`, `float`, `bool` and `None` dict keys become strings (`{1: "a"}` → `{"1": "a"}`), and other key types raise `DatoonError`. Data that refers to itself, and `Decimal("sNaN")`, raise `ValueError`.
+
+Neither function limits input size. A service that passes user-supplied payloads to datoon should cap their size first.
+
 **Structure-only analysis:**
 
 ```python
@@ -331,7 +335,7 @@ ______________________________________________________________________
 | `--min-savings` | `0.15` | Minimum relative token savings required |
 | `--max-depth` | `6` | Maximum nesting depth for auto-conversion |
 | `--min-uniform-rows` | `3` | Minimum rows in uniform object arrays |
-| `--sheet` | `0` | Worksheet index for Excel / Numbers input |
+| `--sheet` | `0` | Worksheet index for Excel / Numbers input (Numbers also accepts negative indexes, counted from the end; Excel rejects them) |
 | `--table` | `0` | Table index within a Numbers sheet |
 | `--tokenizer <spec>` | `$DATOON_TOKENIZER`, else `auto` | Token counter for estimates — see [Choosing a tokenizer](#choosing-a-tokenizer) |
 | `--report <path>` | — | Write JSON conversion report to file |

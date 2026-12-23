@@ -11,24 +11,26 @@ Read this and `git log` first when resuming. Findings and their IDs are in `docs
 | #100 | F2: YAML alias expansion budget |
 | #101 | F5, F10: supply-chain hardening, SECURITY.md |
 | #103 | F7: Claude cache keyed by digest |
+| #102 | F6: reader errors reported as `datoon error:` |
+| #104 | F9: test matrix (newest and lowest deps, Python 3.12–3.14); `pyyaml>=6.0.1`, `numbers-parser>=4.10.5` floors |
+| #106 | F8, F12: docs accuracy |
 | #94–#97 | Dependabot bumps (setup-uv v10.4.2, pyyaml, anthropic, tokenizers 1.0) |
 
 ## Open
 
 | PR | Branch | Finding |
 |---|---|---|
-| #102 | `fix/reader-errors` | F6 |
-| #104 | `ci/test-matrix` | F9; raises the `pyyaml` and `numbers-parser` floors (owner to confirm) |
-| #106 | `docs/accuracy-fixes` | F8, F12, audit status, this file |
-| #107 | `build/pep639-license` | F11 (partly) |
+| #107 | `build/pep639-license` | F11 (partly): SPDX license, `Typing :: Typed` |
+| #108 | `chore/ruff-fly002` | Unblocks Dependabot #105: keeps a deliberate `"".join` in a refcount test and silences ruff FLY002 |
+| #105 | Dependabot | pre-commit hooks 6.0.0, ruff 0.17.8, mdformat 1.0.0; comment `@dependabot rebase` after #108 merges |
 
-Every open PR already writes the same "Fixed in #N" values in the audit status table, so the identical edits merge cleanly. The stacked `build/license-metadata` branch is obsolete and can be deleted.
+The stacked `build/license-metadata` branch is obsolete and can be deleted.
 
-## Next (when a PR slot is free)
+## Still open in the audit
 
-- F11 rest, a small PR: plugin descriptions in `.claude-plugin/plugin.json` and `plugins/datoon/.codex-plugin/plugin.json` still say JSON only, while the CLI reads ten formats. Their `version` stays 1.4.1; keeping it current needs release automation, so ask the owner first.
-- #104 and #107 touch adjacent classifier lines in `pyproject.toml`. Merge `main` into whichever lands second.
-- F4 stays proposal P1 (owner).
+- F4: stays proposal P1 (owner).
+- F10: owner-only repo settings (see questions below).
+- F11 rest: plugin `version` 1.4.1 (owner question below); optional sdist pruning. The plugin descriptions say "JSON-to-TOON", which is accurate: the skill converts JSON only, and only the CLI reads the other formats. Left unchanged.
 
 ## Known merge friction
 
@@ -43,6 +45,5 @@ Changes to adjacent rows of the audit status table conflict. Resolve by merging 
 
 ## Open questions for the owner
 
-- #104: OK to raise the floors to `pyyaml>=6.0.1` and `numbers-parser>=4.10.5`? The older versions cannot be installed from wheels on Python 3.12+. The alternative is to drop the `lowest-deps` job.
 - Plugin `version` (1.4.1, package is 3.1.x): bump it by hand, drop it, or leave it as the plugin's own version?
 - Repo settings from #101 (owner only): private vulnerability reporting, required status checks in `protect-main`, `pypi` environment protection, secret-scanning extras.

@@ -22,10 +22,13 @@ Optional packages are imported lazily, so datoon stays importable without them.
 
 from __future__ import annotations
 
+import hashlib
 import math
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from functools import lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 
 from datoon.errors import DatoonError
 
@@ -158,8 +161,9 @@ def _claude_counter(model: str, client: Any) -> TokenCounter:
     counter subtracts a per-model framing overhead measured once: it counts a
     one-character message and takes ``overhead = count(marker) - 1``. This is
     an approximation; Anthropic documents the count as an estimate and does not
-    state that the overhead is constant. Counts are cached per text, and the
-    result is never below 1. Empty text returns 1 without an API call.
+    state that the overhead is constant. Counts are cached per text, keyed by
+    the text's SHA-256 digest so the cache holds no copy of any payload, and
+    the result is never below 1. Empty text returns 1 without an API call.
     """
 
     def count_message(text: str) -> int:
@@ -182,13 +186,66 @@ def _claude_counter(model: str, client: Any) -> TokenCounter:
 
     overhead = count_message(_CLAUDE_OVERHEAD_MARKER) - 1
 
-    @lru_cache(maxsize=_CLAUDE_COUNT_CACHE_SIZE)
     def count(text: str) -> int:
         if not text:
             return 1
         return max(1, count_message(text) - overhead)
 
-    return count
+    return _digest_lru_cache(count, _CLAUDE_COUNT_CACHE_SIZE)
+
+
+class _CacheInfo(NamedTuple):
+    """Cache statistics, with the fields of ``functools.lru_cache``'s."""
+
+    hits: int
+    misses: int
+    maxsize: int
+    currsize: int
+
+
+def _digest_lru_cache(count: TokenCounter, maxsize: int) -> TokenCounter:
+    """Wrap ``count`` in an LRU cache keyed by the SHA-256 digest of the text.
+
+    ``functools.lru_cache`` would keep every cached text alive, so a
+    long-running service would hold up to ``maxsize`` full payloads per model.
+    A 32-byte digest per entry gives the same hits without keeping user data.
+    Thread-safe; two threads that miss on the same text may both call
+    ``count``, which only costs a duplicate API call. Failed counts are not
+    cached. Like an ``lru_cache`` function, the result has ``cache_info()`` and
+    ``cache_clear()``, which the counter offered before.
+    """
+    cache: OrderedDict[bytes, int] = OrderedDict()
+    lock = threading.Lock()
+    stats = {"hits": 0, "misses": 0}
+
+    def cached(text: str) -> int:
+        key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest()
+        with lock:
+            if key in cache:
+                stats["hits"] += 1
+                cache.move_to_end(key)
+                return cache[key]
+            stats["misses"] += 1
+        value = count(text)
+        with lock:
+            cache[key] = value
+            cache.move_to_end(key)
+            while len(cache) > maxsize:
+                cache.popitem(last=False)
+        return value
+
+    def cache_info() -> _CacheInfo:
+        with lock:
+            return _CacheInfo(stats["hits"], stats["misses"], maxsize, len(cache))
+
+    def cache_clear() -> None:
+        with lock:
+            cache.clear()
+            stats["hits"] = stats["misses"] = 0
+
+    cached.cache_info = cache_info  # type: ignore[attr-defined]
+    cached.cache_clear = cache_clear  # type: ignore[attr-defined]
+    return cached
 
 
 def _hf_tokenizer(repo_id: str) -> Any:

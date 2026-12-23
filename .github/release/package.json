@@ -1,0 +1,8 @@
+{
+  "name": "datoon-release-tooling",
+  "private": true,
+  "description": "Pinned semantic-release for .github/workflows/release.yml; installed with npm ci from the lock file.",
+  "devDependencies": {
+    "semantic-release": "25.0.9"
+  }
+}

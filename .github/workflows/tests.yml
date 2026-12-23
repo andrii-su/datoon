@@ -14,7 +14,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every supported Python with every extra at the newest version the ranges in
+  # pyproject.toml allow: what a fresh `pip install "datoon[...]"` gets.
   unit-tests:
+    name: unit-tests (py${{ matrix.python-version }}, newest deps)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run tests
+        run: uv run --isolated --resolution highest --with ".[dev,all]" pytest
+
+  # The oldest version of every direct dependency and extra that the ranges in
+  # pyproject.toml allow, on the oldest supported Python. Proves the floors
+  # install and work (see the pyyaml and numbers-parser notes in CLAUDE.md).
+  lowest-deps:
+    name: unit-tests (py3.12, lowest direct deps)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,13 +51,57 @@ jobs:
 
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
 
       - name: Run tests
-        run: uv run --with ".[dev]" pytest
+        run: >-
+          uv run --isolated --resolution lowest-direct --with ".[dev,all]" pytest
+
+  # The exact versions in uv.lock, with coverage; fails if uv.lock is stale.
+  locked:
+    name: unit-tests (locked deps, coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install locked dependencies
+        run: uv sync --locked --all-extras
+
+      - name: Run tests with coverage
+        run: >-
+          uv run --with pytest-cov pytest
+          --cov=src/datoon --cov-report=term-missing --cov-fail-under=88
 
       # The hf counter has one code path per tokenizers line (0.x encode,
       # 1.x compile), so run its tests against a real release of each.
       - name: Run tokenizer tests on tokenizers 0.x and 1.x
         run: |
-          uv run --with ".[dev]" --with "tokenizers==0.23.*" pytest tests/unit/test_tokenizers.py
-          uv run --with ".[dev]" --with "tokenizers>=1,<2" pytest tests/unit/test_tokenizers.py
+          uv run --with "tokenizers==0.23.*" pytest tests/unit/test_tokenizers.py
+          uv run --with "tokenizers>=1,<2" pytest tests/unit/test_tokenizers.py
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Run mypy
+        run: |
+          uv sync --locked --all-extras
+          uv run --with mypy mypy src/datoon

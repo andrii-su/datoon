@@ -344,3 +344,67 @@ def test_main_rejects_unknown_tokenizer(
     rc = main(["--tokenizer", "nope"])
     assert rc == 1
     assert "Unknown tokenizer 'nope'" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# Unreadable input ends in "datoon error:", never a traceback
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("big.csv", "a,b\n" + "x" * 200_000 + ",1\n"),
+        ("deep.xml", "<r><i>" + "<a>" * 3000 + "x" + "</a>" * 3000 + "</i></r>"),
+        ("deep.jsonl", '{"a":' + "[" * 100_000 + "]" * 100_000 + "}\n"),
+        ("old.xls", "not a workbook"),
+        ("broken.xlsx", "not a zip"),
+    ],
+)
+def test_main_reports_unreadable_input_as_an_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, content: str
+) -> None:
+    path = tmp_path / name
+    path.write_text(content, encoding="utf-8")
+
+    rc = main([str(path)])
+
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert err.startswith("datoon error: ")
+    assert "Traceback" not in err
+
+
+def test_main_reports_a_missing_extra_as_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import sys
+
+    monkeypatch.setitem(sys.modules, "yaml", None)  # type: ignore[arg-type]
+    path = tmp_path / "rows.yaml"
+    path.write_text("- id: 1\n", encoding="utf-8")
+
+    rc = main([str(path)])
+
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert err.startswith("datoon error: ")
+    assert "datoon[yaml]" in err
+
+
+def test_main_does_not_hide_bugs_outside_reading(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Only reader failures become one-line errors; a datoon bug still raises."""
+
+    def broken(*_: object, **__: object) -> object:
+        raise KeyError("bug")
+
+    monkeypatch.setattr("datoon.cli.convert_json_for_llm", broken)
+    path = tmp_path / "rows.csv"
+    path.write_text("id\n1\n", encoding="utf-8")
+
+    with pytest.raises(KeyError):
+        main([str(path)])

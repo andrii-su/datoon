@@ -345,6 +345,8 @@ ______________________________________________________________________
 
 Format is auto-detected from file extension. Use `--format` to override or when reading from stdin.
 
+The exit code is `0` on success, whether the payload was converted or kept as JSON. Input that cannot be read (invalid syntax, an unsupported or corrupt file, a missing optional extra) exits with `1` and prints one `datoon error: …` line to stderr.
+
 ______________________________________________________________________
 
 ## Benchmarks
